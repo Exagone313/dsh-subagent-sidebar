@@ -10,12 +10,12 @@ import type {
   InjectFace,
   PropsLocale,
   PropsRuntime,
-} from "@deepseek-ai/dsh-client-ui-slots";
+} from "@deepseek-ai/dsh-client-ui-slots/client";
 import type {
   SessionListState,
   SessionProjectionSnapshot,
 } from "@deepseek-ai/dsh-api-session-controller/client";
-import type { SessionStatus } from "@deepseek-ai/dsh-client-ui-session/client";
+import type { SessionStatus } from "@deepseek-ai/dsh-client-ui-session-status/client";
 // Type-only: declares the `sidebar.right.pane.tab.title` seat.
 import type {} from "@deepseek-ai/dsh-client-ui-sidebar-right/client";
 // Type-only: loads the `subagentCatalog` projection vocabulary.

@@ -10,7 +10,7 @@ import type {
   InjectFace,
   PropsLocale,
   PropsRuntime,
-} from "@deepseek-ai/dsh-client-ui-slots";
+} from "@deepseek-ai/dsh-client-ui-slots/client";
 import {
   type ReactNode,
   useEffect,
@@ -22,7 +22,7 @@ import type {
   SessionListState,
   SessionProjectionSnapshot,
 } from "@deepseek-ai/dsh-api-session-controller/client";
-import type { SessionStatus } from "@deepseek-ai/dsh-client-ui-session/client";
+import type { SessionStatus } from "@deepseek-ai/dsh-client-ui-session-status/client";
 import type {} from "@deepseek-ai/dsh-client-ui-sidebar-right/client";
 // Type-only: loads the subagent projection vocabulary (`subagentCatalog` and
 // `subagentTiming`) that a Session summary's projection values carry.
@@ -36,6 +36,7 @@ import {
   nextSubagentPageCount,
   sortSubagentEntries,
   SUBAGENT_PAGE_SIZE,
+  subagentCardFacts,
   subagentCatalogView,
   subagentDescription,
   subagentLabel,
@@ -241,6 +242,9 @@ export function SubagentsTab(props: SubagentsTabProps): ReactNode {
   const snapshot: SessionProjectionSnapshot | undefined = useSessions((
     state,
   ) => state.projectionsBySession[sessionId]);
+  const projectionsBySession = useSessions((state) =>
+    state.projectionsBySession
+  );
   const summaries = useSessions((state) => state.byId);
   const statuses = useSessionStatus((state) => state);
   // The grid starts with the newest page; "Load more" widens the window. The
@@ -325,24 +329,30 @@ export function SubagentsTab(props: SubagentsTabProps): ReactNode {
       >
         {page.entries.map((item) => {
           const summary = summaries[item.id];
+          // The summary carries the list projections; the full per-Session
+          // snapshot adds the summary-excluded turn outline and session stats.
+          const facts = subagentCardFacts(
+            summary,
+            projectionsBySession[item.id]?.values,
+          );
           // The status map is live; the summary's running flag is the fallback
           // until a status frame arrives for this child.
-          const running = statuses.get(item.id)?.running ?? summary?.running;
+          const running = statuses.get(item.id)?.running ?? facts?.running;
           const state = subagentState({
             running,
-            lastTurnCompleted: summary?.projectionValues?.subagentTiming
+            lastTurnCompleted: facts?.projectionValues?.subagentTiming
               ?.lastTurnCompleted,
           });
-          const label = subagentLabel(item, summary);
+          const label = subagentLabel(item, facts);
           const addressable = isAddressable(item);
           return (
             <SubagentCard
               key={item.id}
               label={label}
-              description={subagentDescription(item, summary)}
+              description={subagentDescription(item, facts)}
               meta={subagentMetaLabel(
                 t,
-                summary,
+                facts,
                 running,
                 now,
                 item.createdAt,

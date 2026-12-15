@@ -11,6 +11,7 @@ import type {} from "@deepseek-ai/dsh-api-session-controller/client";
 import type {} from "@deepseek-ai/dsh-client-locale/client";
 import type {} from "@deepseek-ai/dsh-client-ui-renderer/client";
 import type {} from "@deepseek-ai/dsh-client-ui-session/client";
+import type {} from "@deepseek-ai/dsh-client-ui-session-status/client";
 import type {} from "@deepseek-ai/dsh-client-ui-sidebar-right/client";
 import type { UiWorkspace } from "@deepseek-ai/dsh-client-ui-workspace/client";
 import type { SessionId } from "@deepseek-ai/dsh-session/types";
@@ -30,6 +31,8 @@ export const inject = [
   "locale",
   "sidebarRightTabs",
   "sessions",
+  "uiSession",
+  "uiSession.sessionStatus",
   "uiWorkspace",
 ];
 

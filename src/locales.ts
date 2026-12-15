@@ -6,7 +6,7 @@
 // program can typecheck and test it without a DOM. locale/en.json and
 // locale/zh.json mirror these dictionaries for the plugin inventory, which
 // reads display metadata straight from the exported JSON resources.
-import type {} from "@deepseek-ai/dsh-client-ui-slots";
+import type {} from "@deepseek-ai/dsh-client-ui-slots/client";
 
 /** Dictionary namespace owned by this plugin. */
 export const NS = "subagentSidebar";
@@ -44,7 +44,7 @@ export const zh = {
 /** Every dictionary key of the `subagentSidebar` namespace. */
 export type SubagentSidebarKey = keyof typeof zh;
 
-declare module "@deepseek-ai/dsh-client-ui-slots" {
+declare module "@deepseek-ai/dsh-client-ui-slots/client" {
   interface LocaleNamespaceMap {
     /** Subagent catalog copy. */
     subagentSidebar: SubagentSidebarKey;

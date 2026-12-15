@@ -15,6 +15,7 @@ import {
   SUBAGENT_PAGE_RESERVE,
   SUBAGENT_PAGE_SIZE,
   subagentAddress,
+  subagentCardFacts,
   type SubagentCatalogEntryLike,
   type SubagentCatalogSnapshotLike,
   subagentCatalogView,
@@ -196,24 +197,72 @@ test("the catalog label wins, then the Session title, then the child id", () => 
   );
 });
 
+test("card facts merge full projections over the summary without mutation", () => {
+  const summary = {
+    title: "Generated title",
+    projectionValues: {
+      subagentTiming: { settledMs: 5_000 },
+      tokenUsage: {
+        uncachedInputTokens: 100,
+        outputTokens: 20,
+        cacheReadTokens: 3,
+        cacheWriteTokens: 4,
+      },
+    },
+  };
+  const full = {
+    subagentTiming: { settledMs: 9_000 },
+    sessionStats: { turns: 3 },
+    turnOutline: [{ prompt: "Audit paging" }],
+  };
+  const facts = subagentCardFacts(summary, full);
+  assert.deepEqual(facts, {
+    title: "Generated title",
+    projectionValues: {
+      subagentTiming: { settledMs: 9_000 },
+      tokenUsage: summary.projectionValues.tokenUsage,
+      sessionStats: { turns: 3 },
+      turnOutline: [{ prompt: "Audit paging" }],
+    },
+  });
+  assert.deepEqual(summary.projectionValues, {
+    subagentTiming: { settledMs: 5_000 },
+    tokenUsage: summary.projectionValues.tokenUsage,
+  });
+  // A missing full snapshot leaves the summary's own values intact.
+  assert.equal(subagentCardFacts(summary), summary);
+  assert.equal(subagentCardFacts(undefined), undefined);
+  assert.deepEqual(
+    subagentCardFacts(undefined, { sessionStats: { turns: 2 } }),
+    { projectionValues: { sessionStats: { turns: 2 } } },
+  );
+});
+
 test("the card description prefers the task text, then the Session title", () => {
   const child = entry("child-a", 1, "continuable", "worker");
   // The child's own first prompt preview is the most direct description.
   assert.equal(
-    subagentDescription(child, {
-      title: "Generated title",
-      projectionValues: { turnOutline: [{ prompt: "  Audit paging  " }] },
-    }),
+    subagentDescription(
+      child,
+      subagentCardFacts(
+        { title: "Generated title" },
+        { turnOutline: [{ prompt: "  Audit paging  " }] },
+      ),
+    ),
     "Audit paging",
   );
   // A blank preview falls through to the durable title generated from it.
   assert.equal(
-    subagentDescription(child, {
-      title: "Generated title",
-      projectionValues: { turnOutline: [{ prompt: "  " }] },
-    }),
+    subagentDescription(
+      child,
+      subagentCardFacts(
+        { title: "Generated title" },
+        { turnOutline: [{ prompt: "  " }] },
+      ),
+    ),
     "Generated title",
   );
+  // Without a full snapshot the title still describes the card.
   assert.equal(
     subagentDescription(child, { title: "  Audit paging  " }),
     "Audit paging",
@@ -226,9 +275,13 @@ test("the card description prefers the task text, then the Session title", () =>
   // Repeating the label or falling back to the raw id is not a description.
   assert.equal(subagentDescription(child, { title: "worker" }), undefined);
   assert.equal(
-    subagentDescription(child, {
-      projectionValues: { turnOutline: [{ prompt: "worker" }] },
-    }),
+    subagentDescription(
+      child,
+      subagentCardFacts(
+        undefined,
+        { turnOutline: [{ prompt: "worker" }] },
+      ),
+    ),
     undefined,
   );
   assert.equal(
@@ -431,6 +484,12 @@ test("token totals sum the four buckets and turns omit an empty log", () => {
     subagentTurnCount({ projectionValues: { sessionStats: { turns: 0 } } }),
     undefined,
   );
+  assert.equal(
+    subagentTurnCount(
+      subagentCardFacts(undefined, { sessionStats: { turns: 3 } }),
+    ),
+    3,
+  );
   assert.equal(subagentTurnCount({}), undefined);
   assert.equal(formatTokenCount(940), "940");
   assert.equal(formatTokenCount(1_240), "1.2K");
@@ -466,7 +525,7 @@ test("ages switch unit at a minute, an hour and a day", () => {
 
 test("the single meta line carries the age after the stats", () => {
   const now = 10 * 86_400_000;
-  const full = {
+  const summary = {
     projectionValues: {
       subagentTiming: { settledMs: 62_000 },
       tokenUsage: {
@@ -475,13 +534,21 @@ test("the single meta line carries the age after the stats", () => {
         cacheReadTokens: 30,
         cacheWriteTokens: 10,
       },
-      sessionStats: { turns: 2 },
     },
   };
+  const full = subagentCardFacts(summary, {
+    sessionStats: { turns: 2 },
+  });
 
   assert.equal(
     subagentMetaLabel(translate, full, false, now, now - 5 * 60_000),
     "1m 2s · 1.2K tok · 2 turns · 5m ago",
+  );
+  // The summary alone still shows timing and tokens, just not the excluded
+  // session stats.
+  assert.equal(
+    subagentMetaLabel(translate, summary, false, now, now),
+    "1m 2s · 1.2K tok · just now",
   );
   // Duration, tokens and turns are independent facts: an absent one is
   // omitted, and the age still closes the same single line. One turn says
@@ -489,12 +556,10 @@ test("the single meta line carries the age after the stats", () => {
   assert.equal(
     subagentMetaLabel(
       translate,
-      {
-        projectionValues: {
-          subagentTiming: { settledMs: 62_000 },
-          sessionStats: { turns: 1 },
-        },
-      },
+      subagentCardFacts(
+        { projectionValues: { subagentTiming: { settledMs: 62_000 } } },
+        { sessionStats: { turns: 1 } },
+      ),
       false,
       now,
       now,

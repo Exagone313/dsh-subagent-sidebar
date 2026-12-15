@@ -85,6 +85,8 @@ export interface SubagentTimingLike {
       readonly through: number;
     }
     | undefined;
+  /** Whether the latest closed turn completed normally. */
+  readonly lastTurnCompleted?: boolean | undefined;
 }
 
 /** Provider usage buckets the card's token total sums. */
@@ -95,21 +97,65 @@ export interface SubagentTokenUsageLike {
   readonly cacheWriteTokens?: number | undefined;
 }
 
+/** Projection values a Session list summary carries for a child. */
+export interface SubagentSummaryProjectionValuesLike {
+  readonly subagentTiming?: SubagentTimingLike | undefined;
+  readonly tokenUsage?: SubagentTokenUsageLike | undefined;
+}
+
 /**
- * Projection values a card's description and stats line read.
+ * Projection values a card can read when the Client holds the child's full
+ * per-Session snapshot.
  *
  * Declared structurally instead of importing the projection packages: they are
  * not dependencies of this plugin, and these optional shapes keep a summary
- * without those capabilities renderable.
+ * without those capabilities renderable. `sessionStats` and `turnOutline` are
+ * summary-excluded in dsh 0.3, so they only arrive through that full snapshot;
+ * the summary itself carries just timing and token usage.
  */
-export interface SubagentProjectionValuesLike {
-  readonly subagentTiming?: SubagentTimingLike | undefined;
-  readonly tokenUsage?: SubagentTokenUsageLike | undefined;
+export interface SubagentProjectionValuesLike
+  extends SubagentSummaryProjectionValuesLike {
   readonly sessionStats?: { readonly turns?: number | undefined } | undefined;
   /** Whole-log turn outline; its first entry carries the child's own task text. */
   readonly turnOutline?:
     | readonly { readonly prompt?: string | undefined }[]
     | undefined;
+}
+
+/**
+ * Combine a child's Session summary with its full projection values, when the
+ * Client holds them, for the card helpers to read.
+ *
+ * The summary keeps the list-carried values; the full snapshot adds the
+ * summary-excluded `turnOutline` and `sessionStats`. Neither source is mutated,
+ * and a missing full snapshot leaves the summary (and its title fallback) as-is.
+ * @param summary - child Session summary, when the Client lists it.
+ * @param projectionValues - full per-Session projection values, when held locally.
+ * @returns facts for the card helpers, or `undefined` without either source.
+ */
+export function subagentCardFacts(
+  summary: SubagentSummaryLike | undefined,
+  projectionValues?: SubagentProjectionValuesLike | undefined,
+): SubagentSummaryLike | undefined {
+  if (summary === undefined && projectionValues === undefined) return undefined;
+  if (projectionValues === undefined) return summary;
+  const summaryValues = summary?.projectionValues;
+  const subagentTiming = projectionValues.subagentTiming ??
+    summaryValues?.subagentTiming;
+  const tokenUsage = projectionValues.tokenUsage ?? summaryValues?.tokenUsage;
+  const sessionStats = projectionValues.sessionStats ??
+    summaryValues?.sessionStats;
+  const turnOutline = projectionValues.turnOutline ??
+    summaryValues?.turnOutline;
+  return {
+    ...summary,
+    projectionValues: {
+      ...(subagentTiming === undefined ? {} : { subagentTiming }),
+      ...(tokenUsage === undefined ? {} : { tokenUsage }),
+      ...(sessionStats === undefined ? {} : { sessionStats }),
+      ...(turnOutline === undefined ? {} : { turnOutline }),
+    },
+  };
 }
 
 /** A duration split into the units a card prints. */
