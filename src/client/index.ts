@@ -32,7 +32,7 @@ export const inject = [
   "sidebarRightTabs",
   "sessions",
   "uiSession",
-  "uiSession.sessionStatus",
+  "uiSession:sessionStatus",
   "uiWorkspace",
 ];
 
